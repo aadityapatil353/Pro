@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FlowState — Productivity Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#09090b;
+  --bg2:#111113;
+  --bg3:#18181b;
+  --bg4:#1f1f23;
+  --bg5:#27272c;
+  --border:rgba(255,255,255,0.06);
+  --border2:rgba(255,255,255,0.11);
+  --border3:rgba(255,255,255,0.18);
+  --text:#f4f0e8;
+  --text2:#a09c93;
+  --text3:#5a5750;
+  --text4:#3a3835;
+  --gold:#e8c96d;
+  --gold2:#f0d87a;
+  --gold-dim:rgba(232,201,109,0.12);
+  --green:#6dba8a;
+  --blue:#6da3e8;
+  --coral:#e8836d;
+  --purple:#a06de8;
+  --teal:#6de8d4;
+  --sidebar:240px;
+  --font-display:'Playfair Display',Georgia,serif;
+  --font-body:'Outfit',sans-serif;
+  --r:12px;
+  --r-sm:8px;
+  --shadow:0 4px 32px rgba(0,0,0,0.5);
+}
+html,body{height:100%;overflow:hidden;}
+body{font-family:var(--font-body);font-size:14px;background:var(--bg);color:var(--text);display:flex;}
+
+/* ===== SIDEBAR ===== */
+.sidebar{
+  width:var(--sidebar);flex-shrink:0;background:var(--bg2);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;height:100vh;
+  position:relative;z-index:10;
+}
+.sidebar-logo{
+  padding:28px 20px 20px;
+  border-bottom:1px solid var(--border);
+}
+.logo-text{font-family:var(--font-display);font-size:22px;color:var(--text);letter-spacing:-0.3px;}
+.logo-text em{color:var(--gold);font-style:italic;}
+.logo-sub{font-size:10px;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;margin-top:2px;}
+
+.sidebar-nav{flex:1;padding:16px 10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;}
+.nav-section-label{font-size:10px;color:var(--text4);letter-spacing:0.1em;text-transform:uppercase;padding:10px 10px 6px;margin-top:8px;}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border-radius:var(--r-sm);cursor:pointer;transition:all 0.18s;
+  color:var(--text3);font-size:13px;font-weight:400;border:none;background:transparent;width:100%;text-align:left;
+}
+.nav-item:hover{background:var(--bg3);color:var(--text2);}
+.nav-item.active{background:var(--gold-dim);color:var(--gold);font-weight:500;}
+.nav-item svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;}
+.nav-item .nav-badge{margin-left:auto;background:var(--bg5);font-size:10px;color:var(--text3);padding:2px 7px;border-radius:999px;}
+.nav-item.active .nav-badge{background:rgba(232,201,109,0.15);color:var(--gold);}
+
+.sidebar-bottom{
+  padding:16px 10px;border-top:1px solid var(--border);
+}
+.sidebar-date{font-size:11px;color:var(--text3);padding:8px 12px;line-height:1.6;}
+.sidebar-date strong{display:block;color:var(--text2);font-size:12px;margin-bottom:2px;}
+
+/* ===== MAIN ===== */
+.main{flex:1;overflow-y:auto;height:100vh;position:relative;}
+.page{display:none;min-height:100vh;}
+.page.active{display:block;animation:pageIn 0.3s ease;}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+
+/* ===== HOME PAGE ===== */
+.home{
+  min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  position:relative;overflow:hidden;padding:40px 60px;text-align:center;
+}
+.home-bg{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 30%, rgba(232,201,109,0.07) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 40% at 80% 80%, rgba(109,186,138,0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 30% 30% at 20% 70%, rgba(109,163,232,0.04) 0%, transparent 60%);
+  pointer-events:none;
+}
+.home-grid{
+  position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,0.015) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.015) 1px,transparent 1px);
+  background-size:60px 60px;pointer-events:none;
+}
+.home-content{position:relative;z-index:1;max-width:640px;}
+.home-eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--gold);
+  background:var(--gold-dim);border:1px solid rgba(232,201,109,0.2);
+  padding:6px 14px;border-radius:999px;margin-bottom:28px;
+}
+.home-eyebrow span{width:6px;height:6px;border-radius:50%;background:var(--gold);animation:blink 2s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.home-headline{
+  font-family:var(--font-display);font-size:clamp(36px,5vw,58px);
+  line-height:1.1;color:var(--text);margin-bottom:20px;
+}
+.home-headline em{color:var(--gold);display:block;}
+.home-sub{font-size:16px;color:var(--text2);line-height:1.7;max-width:480px;margin:0 auto 36px;}
+.home-quote{
+  font-family:var(--font-display);font-style:italic;font-size:17px;
+  color:var(--text2);margin-bottom:40px;line-height:1.6;
+}
+.home-quote::before{content:'\201C';color:var(--gold);font-size:28px;line-height:0;vertical-align:-8px;margin-right:4px;}
+.home-quote::after{content:'\201D';color:var(--gold);font-size:28px;line-height:0;vertical-align:-8px;margin-left:4px;}
+.home-cta-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+.btn-primary{
+  padding:13px 28px;font-size:14px;font-weight:500;font-family:var(--font-body);
+  background:var(--gold);color:#09090b;border:none;border-radius:var(--r);cursor:pointer;
+  transition:all 0.2s;letter-spacing:0.02em;
+}
+.btn-primary:hover{background:var(--gold2);transform:translateY(-1px);box-shadow:0 8px 24px rgba(232,201,109,0.25);}
+.btn-secondary{
+  padding:13px 28px;font-size:14px;font-weight:400;font-family:var(--font-body);
+  background:transparent;color:var(--text2);border:1px solid var(--border2);border-radius:var(--r);cursor:pointer;
+  transition:all 0.2s;
+}
+.btn-secondary:hover{background:var(--bg3);color:var(--text);border-color:var(--border3);}
+
+.home-stats{
+  position:relative;z-index:1;display:flex;gap:24px;margin-top:60px;flex-wrap:wrap;justify-content:center;
+}
+.home-stat{text-align:center;}
+.home-stat-val{font-family:var(--font-display);font-size:32px;color:var(--text);line-height:1;}
+.home-stat-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-top:4px;}
+.home-stat-divider{width:1px;background:var(--border2);align-self:stretch;}
+
+/* ===== PAGE LAYOUT ===== */
+.page-inner{padding:36px 40px;max-width:860px;}
+.page-header{margin-bottom:28px;}
+.page-title{font-family:var(--font-display);font-size:28px;color:var(--text);line-height:1.2;}
+.page-title em{color:var(--gold);font-style:italic;}
+.page-subtitle{font-size:13px;color:var(--text3);margin-top:6px;}
+
+/* ===== METRICS ===== */
+.metrics-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:28px;}
+.metric-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;transition:border-color 0.2s;}
+.metric-card:hover{border-color:var(--border2);}
+.metric-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;}
+.metric-value{font-family:var(--font-display);font-size:24px;color:var(--text);line-height:1;}
+.metric-sub{font-size:11px;color:var(--text4);margin-top:5px;}
+
+/* ===== TIMERS GRID ===== */
+.timers-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+.timer-card{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);
+  padding:20px 18px 16px;transition:border-color 0.25s,box-shadow 0.25s;position:relative;overflow:hidden;
+}
+.timer-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--act-color,var(--gold));opacity:0;transition:opacity 0.3s;border-radius:var(--r) var(--r) 0 0;}
+.timer-card.running{border-color:rgba(232,201,109,0.2);box-shadow:0 0 24px rgba(232,201,109,0.04);}
+.timer-card.running::after{opacity:1;}
+.t-header{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.t-dot{width:8px;height:8px;border-radius:50%;background:var(--bg5);border:1.5px solid var(--border2);flex-shrink:0;transition:all 0.3s;}
+.t-dot.running{background:var(--act-color,var(--gold));border-color:var(--act-color,var(--gold));animation:pulse 1.3s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.2;}}
+.t-name{font-size:13px;font-weight:500;flex:1;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.t-edit-btn{width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;flex-shrink:0;}
+.t-edit-btn:hover{background:var(--bg4);color:var(--text2);}
+.t-edit-btn svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.t-display{font-family:var(--font-display);font-size:36px;color:var(--text);letter-spacing:0.02em;line-height:1;margin-bottom:4px;font-variant-numeric:tabular-nums;}
+.t-goal-bar{height:2px;background:var(--bg5);border-radius:1px;margin:10px 0 6px;overflow:hidden;}
+.t-goal-fill{height:100%;border-radius:1px;background:var(--act-color,var(--gold));transition:width 0.5s ease;}
+.t-meta{font-size:11px;color:var(--text3);margin-bottom:12px;}
+.t-btns{display:flex;gap:8px;}
+.btn-start{
+  flex:1;padding:8px 12px;font-size:13px;font-weight:500;font-family:var(--font-body);
+  background:var(--act-color,var(--gold));color:#09090b;border:none;border-radius:var(--r-sm);cursor:pointer;
+  transition:opacity 0.15s,transform 0.1s;
+}
+.btn-start:hover{opacity:0.85;}
+.btn-start:active{transform:scale(0.97);}
+.btn-start.pausing{background:#e05555;color:#fff;}
+.btn-ico{
+  width:34px;height:34px;border-radius:var(--r-sm);border:1px solid var(--border);background:transparent;
+  color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;flex-shrink:0;
+}
+.btn-ico:hover{background:var(--bg4);color:var(--text2);}
+.btn-ico svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.btn-log{
+  width:100%;padding:7px;font-size:12px;font-family:var(--font-body);
+  border:1px dashed var(--border2);background:transparent;color:var(--text3);
+  border-radius:var(--r-sm);cursor:pointer;margin-top:8px;transition:all 0.15s;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn-log:hover{background:var(--bg3);color:var(--text2);border-color:var(--border3);}
+.btn-log svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.add-timer-card{
+  background:transparent;border:1px dashed var(--border2);border-radius:var(--r);
+  padding:20px 18px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;cursor:pointer;min-height:170px;color:var(--text3);font-size:13px;transition:all 0.2s;
+}
+.add-timer-card:hover{border-color:rgba(232,201,109,0.3);color:var(--text2);background:rgba(232,201,109,0.02);}
+.add-ico{width:34px;height:34px;border-radius:999px;border:1.5px dashed currentColor;display:flex;align-items:center;justify-content:center;}
+.add-ico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+/* ===== MANUAL ENTRY ===== */
+.manual-layout{display:grid;grid-template-columns:1fr 340px;gap:20px;}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px;}
+.panel-title{font-family:var(--font-display);font-size:18px;color:var(--text);margin-bottom:20px;}
+.form-group{margin-bottom:18px;}
+.form-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;display:block;}
+.form-input,.form-select,.form-textarea{
+  width:100%;padding:10px 14px;font-size:14px;font-family:var(--font-body);
+  border:1px solid var(--border2);border-radius:var(--r-sm);
+  background:var(--bg3);color:var(--text);outline:none;transition:border-color 0.15s;
+  -webkit-appearance:none;
+}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:rgba(232,201,109,0.4);}
+.form-select option{background:var(--bg3);}
+.form-textarea{resize:vertical;min-height:80px;line-height:1.6;}
+.time-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.date-time-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.form-hint{font-size:11px;color:var(--text4);margin-top:5px;}
+.manual-submit{
+  width:100%;padding:12px;font-size:14px;font-weight:500;font-family:var(--font-body);
+  background:var(--gold);color:#09090b;border:none;border-radius:var(--r-sm);cursor:pointer;
+  transition:all 0.2s;margin-top:4px;
+}
+.manual-submit:hover{background:var(--gold2);}
+
+.recent-manual{display:flex;flex-direction:column;gap:0;}
+.manual-entry{
+  display:flex;align-items:center;gap:12px;padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.manual-entry:last-child{border-bottom:none;}
+.me-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.me-info{flex:1;}
+.me-name{font-size:13px;font-weight:500;color:var(--text);}
+.me-meta{font-size:11px;color:var(--text3);margin-top:2px;}
+.me-note{font-size:11px;color:var(--text4);margin-top:2px;font-style:italic;}
+.me-time{font-family:var(--font-display);font-size:16px;color:var(--text2);text-align:right;}
+.me-delete{width:24px;height:24px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--text4);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;flex-shrink:0;}
+.me-delete:hover{background:rgba(224,85,85,0.1);color:#e05555;border-color:rgba(224,85,85,0.2);}
+.me-delete svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.empty-state{text-align:center;padding:32px 20px;color:var(--text3);font-size:13px;line-height:1.8;}
+.empty-state strong{display:block;font-family:var(--font-display);font-size:20px;color:var(--text2);margin-bottom:6px;font-weight:400;}
+
+/* ===== TRENDS ===== */
+.trends-layout{display:flex;flex-direction:column;gap:20px;}
+.chart-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:24px;}
+.chart-legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:18px;}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);}
+.legend-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0;}
+.goals-list{display:flex;flex-direction:column;gap:14px;}
+.goal-row{display:flex;align-items:center;gap:12px;}
+.goal-name{font-size:13px;color:var(--text2);width:140px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.goal-track{flex:1;height:5px;background:var(--bg5);border-radius:3px;overflow:hidden;}
+.goal-fill{height:100%;border-radius:3px;transition:width 0.7s cubic-bezier(.4,0,.2,1);}
+.goal-pct{font-size:12px;color:var(--text3);width:36px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums;}
+.chart-title{font-size:13px;font-weight:500;color:var(--text2);margin-bottom:16px;}
+
+/* ===== LOG ===== */
+.log-filters{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
+.log-filter-btn{padding:6px 14px;font-size:12px;font-family:var(--font-body);background:transparent;border:1px solid var(--border2);border-radius:999px;color:var(--text3);cursor:pointer;transition:all 0.15s;}
+.log-filter-btn:hover{background:var(--bg3);color:var(--text2);}
+.log-filter-btn.active{background:var(--gold-dim);color:var(--gold);border-color:rgba(232,201,109,0.2);}
+.log-list{display:flex;flex-direction:column;}
+.log-entry{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);}
+.log-entry:last-child{border-bottom:none;}
+.log-badge{font-size:10px;padding:3px 8px;border-radius:999px;font-weight:500;flex-shrink:0;}
+.log-badge.timer{background:rgba(109,163,232,0.15);color:var(--blue);}
+.log-badge.manual{background:rgba(109,186,138,0.15);color:var(--green);}
+.log-dot-lg{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.log-info{flex:1;}
+.log-name{font-size:14px;font-weight:500;color:var(--text);}
+.log-meta{font-size:11px;color:var(--text3);margin-top:2px;}
+.log-time{font-family:var(--font-display);font-size:18px;color:var(--text2);}
+
+/* ===== MODALS ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:1000;padding:20px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:28px;width:380px;max-width:100%;box-shadow:var(--shadow);animation:modalIn 0.2s ease;}
+@keyframes modalIn{from{opacity:0;transform:scale(0.95)translateY(8px);}to{opacity:1;transform:scale(1)translateY(0);}}
+.modal h3{font-family:var(--font-display);font-size:22px;color:var(--text);margin-bottom:20px;font-weight:400;}
+.field-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px;margin-top:16px;display:block;}
+.modal input[type=text],.modal input[type=number]{width:100%;padding:10px 14px;font-size:14px;font-family:var(--font-body);border:1px solid var(--border2);border-radius:var(--r-sm);background:var(--bg3);color:var(--text);outline:none;transition:border-color 0.15s;}
+.modal input[type=text]:focus,.modal input[type=number]:focus{border-color:rgba(232,201,109,0.4);}
+.color-grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px;}
+.color-swatch{width:28px;height:28px;border-radius:7px;cursor:pointer;border:2px solid transparent;transition:transform 0.15s,border-color 0.15s;}
+.color-swatch:hover{transform:scale(1.12);}
+.color-swatch.selected{border-color:#fff;transform:scale(1.08);}
+.modal-btns{display:flex;gap:8px;margin-top:20px;}
+.modal-confirm{flex:1;padding:10px;font-size:14px;font-weight:500;font-family:var(--font-body);background:var(--gold);color:#09090b;border:none;border-radius:var(--r-sm);cursor:pointer;transition:opacity 0.15s;}
+.modal-confirm:hover{opacity:0.88;}
+.modal-cancel{padding:10px 18px;font-size:14px;font-family:var(--font-body);background:transparent;border:1px solid var(--border2);border-radius:var(--r-sm);color:var(--text2);cursor:pointer;transition:all 0.15s;}
+.modal-cancel:hover{background:var(--bg3);}
+.modal-delete{padding:10px 14px;font-size:13px;font-family:var(--font-body);background:transparent;border:1px solid rgba(224,85,85,0.25);border-radius:var(--r-sm);color:#e05555;cursor:pointer;transition:all 0.15s;}
+.modal-delete:hover{background:rgba(224,85,85,0.1);}
+.goal-row-input{display:flex;align-items:center;gap:10px;}
+.goal-row-input input{flex:1;}
+.goal-row-input span{font-size:13px;color:var(--text3);white-space:nowrap;}
+.log-confirm-info{background:var(--bg3);border-radius:var(--r-sm);padding:14px 16px;margin:8px 0 4px;}
+.lci-name{font-size:15px;font-weight:500;color:var(--text);}
+.lci-dur{font-family:var(--font-display);font-size:28px;color:var(--gold);margin-top:4px;}
+.lci-date{font-size:12px;color:var(--text3);margin-top:2px;}
+
+/* ===== SUCCESS TOAST ===== */
+.toast{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  background:var(--bg3);border:1px solid var(--border2);border-radius:var(--r);
+  padding:14px 18px;box-shadow:var(--shadow);
+  display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2);
+  transform:translateY(80px);opacity:0;transition:all 0.3s cubic-bezier(.4,0,.2,1);
+  pointer-events:none;
+}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast-icon{width:20px;height:20px;border-radius:50%;background:rgba(109,186,138,0.15);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.toast-icon svg{width:11px;height:11px;stroke:var(--green);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:768px){
+  .sidebar{width:64px;}
+  .logo-text,.logo-sub,.nav-item span,.sidebar-date,.nav-section-label,.nav-badge{display:none;}
+  .nav-item{justify-content:center;padding:12px;}
+  .sidebar-logo{padding:16px 10px;}
+  .page-inner{padding:24px 20px;}
+  .metrics-grid{grid-template-columns:1fr 1fr;}
+  .manual-layout{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-text">Flow<em>State</em></div>
+    <div class="logo-sub">Your daily tracker</div>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">Menu</span>
+    <button class="nav-item active" onclick="showPage('home',this)">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Home</span>
+    </button>
+    <span class="nav-section-label">Track</span>
+    <button class="nav-item" onclick="showPage('timers',this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+      <span>Timer</span>
+      <span class="nav-badge" id="running-badge" style="display:none">●</span>
+    </button>
+    <button class="nav-item" onclick="showPage('manual',this)">
+      <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>Add Manual</span>
+    </button>
+    <span class="nav-section-label">Insights</span>
+    <button class="nav-item" onclick="showPage('trends',this)">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <span>Trends</span>
+    </button>
+    <button class="nav-item" onclick="showPage('log',this)">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+      <span>Session Log</span>
+    </button>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="sidebar-date">
+      <strong id="sb-day"></strong>
+      <span id="sb-date"></span>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN AREA -->
+<main class="main">
+
+  <!-- ===== HOME ===== -->
+  <div class="page active" id="page-home">
+    <div class="home">
+      <div class="home-bg"></div>
+      <div class="home-grid"></div>
+      <div class="home-content">
+        <div class="home-eyebrow"><span></span> Ready to build your best day?</div>
+        <h1 class="home-headline">Master your time,<em>own your future.</em></h1>
+        <p class="home-sub">Track every hour you invest in yourself — work, fitness, learning, rest. Small daily efforts compound into extraordinary results.</p>
+        <p class="home-quote" id="daily-quote"></p>
+        <div class="home-cta-row">
+          <button class="btn-primary" onclick="showPage('timers',document.querySelector('.nav-item:nth-child(4)'))">Start Timer</button>
+          <button class="btn-secondary" onclick="showPage('manual',document.querySelector('.nav-item:nth-child(5)'))">Log Manually</button>
+        </div>
+      </div>
+      <div class="home-stats">
+        <div class="home-stat">
+          <div class="home-stat-val" id="hs-today">0h</div>
+          <div class="home-stat-label">Today</div>
+        </div>
+        <div class="home-stat-divider"></div>
+        <div class="home-stat">
+          <div class="home-stat-val" id="hs-week">0h</div>
+          <div class="home-stat-label">This Week</div>
+        </div>
+        <div class="home-stat-divider"></div>
+        <div class="home-stat">
+          <div class="home-stat-val" id="hs-streak">0d</div>
+          <div class="home-stat-label">Streak</div>
+        </div>
+        <div class="home-stat-divider"></div>
+        <div class="home-stat">
+          <div class="home-stat-val" id="hs-sessions">0</div>
+          <div class="home-stat-label">Sessions</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TIMERS ===== -->
+  <div class="page" id="page-timers">
+    <div class="page-inner">
+      <div class="page-header">
+        <h1 class="page-title">Live <em>Timers</em></h1>
+        <p class="page-subtitle">Start a timer for any activity. Pause, reset, and save sessions to your log.</p>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric-card"><div class="metric-label">Today Total</div><div class="metric-value" id="m-today">0h 0m</div><div class="metric-sub">all activities</div></div>
+        <div class="metric-card"><div class="metric-label">This Week</div><div class="metric-value" id="m-week">0h</div><div class="metric-sub">last 7 days</div></div>
+        <div class="metric-card"><div class="metric-label">Best Streak</div><div class="metric-value" id="m-streak">0d</div><div class="metric-sub">consecutive days</div></div>
+        <div class="metric-card"><div class="metric-label">Top Activity</div><div class="metric-value" id="m-top" style="font-size:13px;padding-top:6px;">—</div><div class="metric-sub">this week</div></div>
+      </div>
+      <div class="timers-grid" id="timers-grid"></div>
+    </div>
+  </div>
+
+  <!-- ===== MANUAL ENTRY ===== -->
+  <div class="page" id="page-manual">
+    <div class="page-inner">
+      <div class="page-header">
+        <h1 class="page-title">Add <em>Manual Entry</em></h1>
+        <p class="page-subtitle">Already did the work? Log time spent on any activity without running a timer.</p>
+      </div>
+      <div class="manual-layout">
+        <div class="panel">
+          <div class="panel-title">Record a session</div>
+          <div class="form-group">
+            <label class="form-label">Activity</label>
+            <select class="form-select" id="me-activity"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input type="date" id="me-date" class="form-input"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Duration</label>
+            <div class="time-row">
+              <div>
+                <input type="number" id="me-hours" class="form-input" min="0" max="23" placeholder="0" style="margin-bottom:4px;"/>
+                <div class="form-hint">Hours</div>
+              </div>
+              <div>
+                <input type="number" id="me-minutes" class="form-input" min="0" max="59" placeholder="0" style="margin-bottom:4px;"/>
+                <div class="form-hint">Minutes</div>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Note <span style="color:var(--text4);font-size:10px;">(optional)</span></label>
+            <textarea id="me-note" class="form-textarea" placeholder="What did you accomplish?"></textarea>
+          </div>
+          <button class="manual-submit" onclick="submitManualEntry()">Save to Log</button>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Recent entries</div>
+          <div class="recent-manual" id="recent-manual">
+            <div class="empty-state"><strong>Nothing yet</strong>Your manual entries will appear here.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TRENDS ===== -->
+  <div class="page" id="page-trends">
+    <div class="page-inner">
+      <div class="page-header">
+        <h1 class="page-title">Weekly <em>Trends</em></h1>
+        <p class="page-subtitle">Visualize your progress across all activities over the past 7 days.</p>
+      </div>
+      <div class="trends-layout">
+        <div class="chart-card">
+          <div class="chart-title">Hours per activity — last 7 days</div>
+          <div class="chart-legend" id="chart-legend"></div>
+          <div style="position:relative;width:100%;height:230px;">
+            <canvas id="weeklyChart" role="img" aria-label="Weekly activity chart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Daily goal progress (today)</div>
+          <div class="goals-list" id="goals-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== LOG ===== -->
+  <div class="page" id="page-log">
+    <div class="page-inner">
+      <div class="page-header">
+        <h1 class="page-title">Session <em>Log</em></h1>
+        <p class="page-subtitle">Your complete history — timer sessions and manual entries in one place.</p>
+      </div>
+      <div class="log-filters">
+        <button class="log-filter-btn active" onclick="filterLog('all',this)">All</button>
+        <button class="log-filter-btn" onclick="filterLog('timer',this)">Timer</button>
+        <button class="log-filter-btn" onclick="filterLog('manual',this)">Manual</button>
+      </div>
+      <div class="panel" style="padding:0 24px;">
+        <div class="log-list" id="log-list"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ADD/EDIT ACTIVITY MODAL -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <h3 id="modal-title">Add activity</h3>
+    <label class="field-label">Name</label>
+    <input type="text" id="modal-name" placeholder="e.g. Deep Work" maxlength="30"/>
+    <label class="field-label" style="margin-top:16px;">Color</label>
+    <div class="color-grid" id="color-grid"></div>
+    <label class="field-label">Daily goal (optional)</label>
+    <div class="goal-row-input">
+      <input type="number" id="modal-goal" min="0" max="24" step="0.5" placeholder="0"/>
+      <span>hours / day</span>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-delete" id="modal-delete-btn" onclick="deleteCurrentActivity()" style="display:none">Delete</button>
+      <button class="modal-confirm" id="modal-confirm-btn" onclick="confirmModal()">Add activity</button>
+    </div>
+  </div>
+</div>
+
+<!-- TIMER LOG CONFIRM MODAL -->
+<div class="modal-overlay" id="log-modal">
+  <div class="modal">
+    <h3>Save session?</h3>
+    <div class="log-confirm-info">
+      <div class="lci-name" id="lci-name"></div>
+      <div class="lci-dur" id="lci-dur"></div>
+      <div class="lci-date" id="lci-date"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeLogModal()">Discard</button>
+      <button class="modal-confirm" onclick="confirmLog()">Save to log</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-icon"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+  <span id="toast-msg">Session saved!</span>
+</div>
+
+<script>
+// ====== DATA ======
+const PALETTE=['#e8c96d','#6dba8a','#6da3e8','#e8836d','#a06de8','#6de8d4','#e86da0','#c4e86d','#e8a06d','#6d8ae8'];
+const QUOTES=[
+  'The secret of getting ahead is getting started.',
+  'Small disciplines repeated with consistency lead to great achievements.',
+  'You don\'t have to be great to start, but you have to start to be great.',
+  'Either you run the day or the day runs you.',
+  'What gets measured gets managed.',
+  'Discipline is choosing between what you want now and what you want most.',
+  'The key is not to prioritize what\'s on your schedule, but to schedule your priorities.',
+  'An investment in yourself pays the best interest.',
+  'Focus on being productive instead of busy.',
+  'It\'s not about having time, it\'s about making time.'
+];
+
+const todayISO=()=>new Date().toISOString().split('T')[0];
+const fmtTime=s=>{const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sc=s%60;if(h>0)return h+'h '+String(m).padStart(2,'0')+'m';return String(m).padStart(2,'0')+':'+String(sc).padStart(2,'0');};
+const fmtHours=s=>(s/3600).toFixed(1)+'h';
+
+let activities=[],timerData={},sessions=[],manualEntries=[],intervals={},lastTick={};
+let weeklyChart=null,editingId=null,loggingId=null,selectedColor=PALETTE[0];
+let currentLogFilter='all';
+
+// ====== STORAGE ======
+function save(){
+  try{localStorage.setItem('fs2-act',JSON.stringify(activities));}catch(e){}
+  try{localStorage.setItem('fs2-td',JSON.stringify(timerData));}catch(e){}
+  try{localStorage.setItem('fs2-sess',JSON.stringify(sessions));}catch(e){}
+  try{localStorage.setItem('fs2-manual',JSON.stringify(manualEntries));}catch(e){}
+}
+function load(){
+  try{const r=localStorage.getItem('fs2-act');if(r)activities=JSON.parse(r);}catch(e){}
+  try{const r=localStorage.getItem('fs2-td');if(r)timerData=JSON.parse(r);}catch(e){}
+  try{const r=localStorage.getItem('fs2-sess');if(r)sessions=JSON.parse(r);}catch(e){}
+  try{const r=localStorage.getItem('fs2-manual');if(r)manualEntries=JSON.parse(r);}catch(e){}
+  if(!activities.length) activities=[
+    {id:'1',name:'Work / Deep Focus',color:PALETTE[0],goal:8},
+    {id:'2',name:'Exercise & Fitness',color:PALETTE[1],goal:1},
+    {id:'3',name:'Sleep Quality',color:PALETTE[2],goal:8},
+    {id:'4',name:'Diet & Nutrition',color:PALETTE[3],goal:1},
+    {id:'5',name:'Learning & Reading',color:PALETTE[4],goal:1},
+  ];
+}
+
+// ====== TOAST ======
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  document.getElementById('toast-msg').textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ====== DATE LABELS ======
+function updateDateLabels(){
+  const d=new Date();
+  document.getElementById('sb-day').textContent=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+  document.getElementById('sb-date').textContent=d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+  // daily quote
+  const q=QUOTES[d.getDay()%QUOTES.length];
+  document.getElementById('daily-quote').textContent=q;
+}
+
+// ====== PAGE NAV ======
+function showPage(name,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(name==='trends') renderTrends();
+  if(name==='log') renderLog();
+  if(name==='manual') populateActivitySelect();
+  if(name==='home') updateHomeStats();
+}
+
+// ====== HOME STATS ======
+function updateHomeStats(){
+  const days=getLast7Days();
+  let todaySecs=0,weekSecs=0;
+  activities.forEach(a=>{
+    todaySecs+=getTodaySecs(a.id);
+    days.forEach(d=>weekSecs+=((timerData[a.id]&&timerData[a.id][d])||0));
+  });
+  // add manual entries to counts
+  const todayKey=todayISO();
+  manualEntries.forEach(e=>{
+    if(e.date===todayKey) todaySecs+=e.secs;
+    if(days.includes(e.date)) weekSecs+=e.secs;
+  });
+  document.getElementById('hs-today').textContent=fmtHours(todaySecs);
+  document.getElementById('hs-week').textContent=Math.round(weekSecs/3600)+'h';
+  document.getElementById('hs-streak').textContent=calcStreak()+'d';
+  document.getElementById('hs-sessions').textContent=sessions.length+manualEntries.length;
+}
+
+// ====== TIMER LOGIC ======
+function getTodaySecs(id){return(timerData[id]&&timerData[id][todayISO()])||0;}
+
+function startStop(id){
+  const card=document.querySelector(`[data-id="${id}"]`);
+  const btn=card.querySelector('.btn-start');
+  if(intervals[id]){
+    clearInterval(intervals[id]);delete intervals[id];delete lastTick[id];
+    card.classList.remove('running');card.querySelector('.t-dot').classList.remove('running');
+    btn.textContent='Start';btn.classList.remove('pausing');
+    updateRunningBadge();save();
+  }else{
+    lastTick[id]=Date.now();
+    intervals[id]=setInterval(()=>tick(id),1000);
+    card.classList.add('running');card.querySelector('.t-dot').classList.add('running');
+    btn.textContent='Pause';btn.classList.add('pausing');
+    updateRunningBadge();
+  }
+}
+function tick(id){
+  const now=Date.now(),delta=Math.round((now-(lastTick[id]||now))/1000);lastTick[id]=now;
+  if(!timerData[id])timerData[id]={};
+  if(!timerData[id][todayISO()])timerData[id][todayISO()]=0;
+  timerData[id][todayISO()]+=delta;
+  updateTimerDisplay(id);updateMetrics();
+  if(Math.random()<0.04)save();
+}
+function resetTimer(id){
+  if(intervals[id]){clearInterval(intervals[id]);delete intervals[id];delete lastTick[id];
+    const card=document.querySelector(`[data-id="${id}"]`);
+    card.classList.remove('running');card.querySelector('.t-dot').classList.remove('running');
+    card.querySelector('.btn-start').textContent='Start';card.querySelector('.btn-start').classList.remove('pausing');
+    updateRunningBadge();}
+  if(timerData[id])timerData[id][todayISO()]=0;
+  updateTimerDisplay(id);updateMetrics();save();
+}
+function updateRunningBadge(){
+  const badge=document.getElementById('running-badge');
+  const anyRunning=Object.keys(intervals).length>0;
+  badge.style.display=anyRunning?'inline':'none';
+}
+function updateTimerDisplay(id){
+  const card=document.querySelector(`[data-id="${id}"]`);if(!card)return;
+  const secs=getTodaySecs(id),act=activities.find(a=>a.id===id),goal=act?act.goal:0;
+  card.querySelector('.t-display').textContent=fmtTime(secs);
+  const fill=card.querySelector('.t-goal-fill');
+  if(goal>0){fill.style.width=Math.min(100,Math.round(secs/3600/goal*100))+'%';card.querySelector('.t-meta').textContent='Goal: '+Math.min(100,Math.round(secs/3600/goal*100))+'% of '+goal+'h target';}
+  else{fill.style.width='0%';card.querySelector('.t-meta').textContent='Tracked: '+fmtHours(secs);}
+}
+function promptLog(id){
+  const secs=getTodaySecs(id);if(secs<5)return;
+  loggingId=id;const act=activities.find(a=>a.id===id);
+  document.getElementById('lci-name').textContent=act.name;
+  document.getElementById('lci-dur').textContent=fmtTime(secs);
+  document.getElementById('lci-date').textContent='Today · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('log-modal').classList.add('open');
+}
+function closeLogModal(){document.getElementById('log-modal').classList.remove('open');loggingId=null;}
+function confirmLog(){
+  if(!loggingId)return;
+  const id=loggingId,secs=getTodaySecs(id),act=activities.find(a=>a.id===id);
+  sessions.push({id:Date.now()+'',actId:id,name:act.name,color:act.color,date:todayISO(),secs,ts:Date.now(),type:'timer'});
+  sessions=sessions.slice(-300);save();closeLogModal();showToast('Timer session saved to log!');
+}
+
+function renderTimers(){
+  const grid=document.getElementById('timers-grid');grid.innerHTML='';
+  activities.forEach(act=>{
+    const secs=getTodaySecs(act.id),isRunning=!!intervals[act.id],goal=act.goal||0;
+    const pct=goal>0?Math.min(100,Math.round(secs/3600/goal*100)):0;
+    const div=document.createElement('div');
+    div.className='timer-card'+(isRunning?' running':'');
+    div.dataset.id=act.id;div.style.setProperty('--act-color',act.color);
+    div.innerHTML=`
+      <div class="t-header">
+        <div class="t-dot${isRunning?' running':''}"></div>
+        <span class="t-name">${act.name}</span>
+        <button class="t-edit-btn" onclick="openAddModal('${act.id}')" aria-label="Edit">
+          <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+      </div>
+      <div class="t-display">${fmtTime(secs)}</div>
+      <div class="t-goal-bar"><div class="t-goal-fill" style="width:${pct}%"></div></div>
+      <div class="t-meta">${goal>0?'Goal: '+pct+'% of '+goal+'h target':'Tracked: '+fmtHours(secs)}</div>
+      <div class="t-btns">
+        <button class="btn-start${isRunning?' pausing':''}" onclick="startStop('${act.id}')" style="background:${isRunning?'#e05555':act.color}">${isRunning?'Pause':'Start'}</button>
+        <button class="btn-ico" onclick="resetTimer('${act.id}')" title="Reset">
+          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.49"/></svg>
+        </button>
+      </div>
+      <button class="btn-log" onclick="promptLog('${act.id}')">
+        <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+        Save session to log
+      </button>`;
+    grid.appendChild(div);
+  });
+  const addCard=document.createElement('div');
+  addCard.className='add-timer-card';addCard.onclick=()=>openAddModal(null);
+  addCard.innerHTML=`<div class="add-ico"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div><span>Add activity</span>`;
+  grid.appendChild(addCard);updateMetrics();
+}
+
+function updateMetrics(){
+  let todaySecs=0;activities.forEach(a=>todaySecs+=getTodaySecs(a.id));
+  const h=Math.floor(todaySecs/3600),m=Math.floor((todaySecs%3600)/60);
+  document.getElementById('m-today').textContent=h+'h '+m+'m';
+  const days=getLast7Days();let weekSecs=0;const actWeek={};
+  activities.forEach(a=>{actWeek[a.id]=0;days.forEach(d=>{const v=(timerData[a.id]&&timerData[a.id][d])||0;weekSecs+=v;actWeek[a.id]+=v;});});
+  document.getElementById('m-week').textContent=Math.round(weekSecs/3600)+'h';
+  const topId=Object.keys(actWeek).sort((a,b)=>actWeek[b]-actWeek[a])[0];
+  const topAct=activities.find(a=>a.id===topId);
+  document.getElementById('m-top').textContent=topAct&&actWeek[topId]>0?topAct.name:'—';
+  document.getElementById('m-streak').textContent=calcStreak()+'d';
+}
+
+// ====== MANUAL ENTRY ======
+function populateActivitySelect(){
+  const sel=document.getElementById('me-activity');sel.innerHTML='';
+  activities.forEach(a=>{const o=document.createElement('option');o.value=a.id;o.textContent=a.name;sel.appendChild(o);});
+  // Set today's date default
+  document.getElementById('me-date').value=todayISO();
+}
+
+function submitManualEntry(){
+  const actId=document.getElementById('me-activity').value;
+  const date=document.getElementById('me-date').value;
+  const hours=parseInt(document.getElementById('me-hours').value)||0;
+  const mins=parseInt(document.getElementById('me-minutes').value)||0;
+  const note=document.getElementById('me-note').value.trim();
+  if(!actId||!date||(hours===0&&mins===0)){showToast('Please fill in activity, date, and duration.');return;}
+  const secs=hours*3600+mins*60;
+  const act=activities.find(a=>a.id===actId);
+  manualEntries.push({id:Date.now()+'',actId,name:act.name,color:act.color,date,secs,note,ts:Date.now(),type:'manual'});
+  manualEntries=manualEntries.slice(-300);
+  save();
+  document.getElementById('me-hours').value='';document.getElementById('me-minutes').value='';document.getElementById('me-note').value='';
+  renderRecentManual();showToast('Manual entry saved!');updateHomeStats();
+}
+
+function deleteManualEntry(id){
+  manualEntries=manualEntries.filter(e=>e.id!==id);save();renderRecentManual();showToast('Entry deleted.');
+}
+
+function renderRecentManual(){
+  const container=document.getElementById('recent-manual');
+  const recent=[...manualEntries].sort((a,b)=>b.ts-a.ts).slice(0,20);
+  if(!recent.length){container.innerHTML='<div class="empty-state"><strong>Nothing yet</strong>Your manual entries will appear here.</div>';return;}
+  container.innerHTML=recent.map(e=>{
+    const dt=new Date(e.date+'T12:00:00');
+    const dateStr=e.date===todayISO()?'Today':dt.toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    return `<div class="manual-entry">
+      <div class="me-dot" style="background:${e.color}"></div>
+      <div class="me-info">
+        <div class="me-name">${e.name}</div>
+        <div class="me-meta">${dateStr}</div>
+        ${e.note?`<div class="me-note">${e.note}</div>`:''}
+      </div>
+      <div class="me-time">${fmtTime(e.secs)}</div>
+      <button class="me-delete" onclick="deleteManualEntry('${e.id}')" title="Delete">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      </button>
+    </div>`;
+  }).join('');
+}
+
+// ====== TRENDS ======
+function getLast7Days(){const days=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d.toISOString().split('T')[0]);}return days;}
+
+function renderTrends(){
+  const days=getLast7Days();
+  const labels=days.map(d=>{const dt=new Date(d+'T12:00:00');return['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][dt.getDay()];});
+
+  // Combine timer + manual data
+  const datasets=activities.map(act=>({
+    label:act.name,
+    data:days.map(d=>{
+      const timerSecs=(timerData[act.id]&&timerData[act.id][d])||0;
+      const manualSecs=manualEntries.filter(e=>e.actId===act.id&&e.date===d).reduce((s,e)=>s+e.secs,0);
+      return parseFloat(((timerSecs+manualSecs)/3600).toFixed(2));
+    }),
+    backgroundColor:act.color+'99',borderColor:act.color,borderWidth:1.5,borderRadius:5,
+  }));
+
+  const legend=document.getElementById('chart-legend');
+  legend.innerHTML=activities.map(a=>`<span class="legend-item"><span class="legend-dot" style="background:${a.color}"></span>${a.name}</span>`).join('');
+  if(weeklyChart)weeklyChart.destroy();
+  weeklyChart=new Chart(document.getElementById('weeklyChart'),{
+    type:'bar',data:{labels,datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)+'h'},backgroundColor:'#18181b',titleColor:'#f4f0e8',bodyColor:'#a09c93',borderColor:'rgba(255,255,255,0.08)',borderWidth:1}},
+      scales:{x:{stacked:false,grid:{display:false},ticks:{font:{size:12,family:'Outfit'},color:'#5a5750'}},
+              y:{stacked:false,beginAtZero:true,grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{size:11,family:'Outfit'},color:'#5a5750',callback:v=>v+'h'}}}}
+  });
+
+  const withGoals=activities.filter(a=>a.goal>0);
+  const goalsList=document.getElementById('goals-list');
+  if(!withGoals.length){goalsList.innerHTML='<p class="empty-state">No goals set. Edit an activity to add a daily goal.</p>';return;}
+  goalsList.innerHTML=withGoals.map(a=>{
+    const timerSecs=getTodaySecs(a.id);
+    const manualSecs=manualEntries.filter(e=>e.actId===a.id&&e.date===todayISO()).reduce((s,e)=>s+e.secs,0);
+    const secs=timerSecs+manualSecs;
+    const pct=Math.min(100,Math.round(secs/3600/a.goal*100));
+    return `<div class="goal-row">
+      <span class="goal-name">${a.name}</span>
+      <div class="goal-track"><div class="goal-fill" style="width:${pct}%;background:${a.color}"></div></div>
+      <span class="goal-pct">${pct}%</span>
+    </div>`;
+  }).join('');
+}
+
+// ====== LOG ======
+function filterLog(type,btn){
+  currentLogFilter=type;
+  document.querySelectorAll('.log-filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');renderLog();
+}
+function renderLog(){
+  const all=[
+    ...sessions.map(s=>({...s,type:s.type||'timer'})),
+    ...manualEntries.map(e=>({...e,type:'manual'}))
+  ].sort((a,b)=>b.ts-a.ts).slice(0,100);
+  const filtered=currentLogFilter==='all'?all:all.filter(e=>e.type===currentLogFilter);
+  const list=document.getElementById('log-list');
+  if(!filtered.length){list.innerHTML='<p class="empty-state" style="padding:32px 0;"><strong>No entries</strong>Start tracking to see your history here.</p>';return;}
+  list.innerHTML=filtered.map(e=>{
+    const dt=new Date(e.ts||Date.now());
+    const timeStr=dt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    const dateStr=e.date===todayISO()?'Today':new Date(e.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    const typeLabel=e.type==='manual'?'Manual':'Timer';
+    const noteHtml=e.note?`<span style="color:var(--text4)"> · ${e.note}</span>`:'';
+    return `<div class="log-entry">
+      <div class="log-dot-lg" style="background:${e.color}"></div>
+      <div class="log-info">
+        <div class="log-name">${e.name}</div>
+        <div class="log-meta">${dateStr} · ${timeStr}${noteHtml}</div>
+      </div>
+      <span class="log-badge ${e.type}">${typeLabel}</span>
+      <div class="log-time" style="margin-left:12px;">${fmtTime(e.secs)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ====== STREAK ======
+function calcStreak(){
+  const allDays=new Set();
+  activities.forEach(a=>{if(timerData[a.id])Object.keys(timerData[a.id]).forEach(d=>{if(timerData[a.id][d]>0)allDays.add(d);});});
+  manualEntries.forEach(e=>allDays.add(e.date));
+  const sortedDays=Array.from(allDays).sort();let maxStreak=0,cur=0;
+  sortedDays.forEach((d,i)=>{if(i===0){cur=1;}else{const prev=new Date(sortedDays[i-1]+'T12:00:00'),curr=new Date(d+'T12:00:00');cur=(curr-prev)/86400000===1?cur+1:1;}maxStreak=Math.max(maxStreak,cur);});
+  return maxStreak;
+}
+
+// ====== ACTIVITY MODAL ======
+function buildColorGrid(){
+  const g=document.getElementById('color-grid');g.innerHTML='';
+  PALETTE.forEach(c=>{
+    const sw=document.createElement('div');sw.className='color-swatch'+(c===selectedColor?' selected':'');
+    sw.style.background=c;sw.onclick=()=>{selectedColor=c;document.querySelectorAll('.color-swatch').forEach(x=>x.classList.remove('selected'));sw.classList.add('selected');};
+    g.appendChild(sw);
+  });
+}
+function openAddModal(editId){
+  editingId=editId||null;
+  selectedColor=editId?(activities.find(a=>a.id===editId)||{}).color||PALETTE[0]:PALETTE[activities.length%PALETTE.length];
+  const nameInput=document.getElementById('modal-name'),goalInput=document.getElementById('modal-goal');
+  const title=document.getElementById('modal-title'),confirmBtn=document.getElementById('modal-confirm-btn'),deleteBtn=document.getElementById('modal-delete-btn');
+  if(editId){const act=activities.find(a=>a.id===editId);if(act){nameInput.value=act.name;goalInput.value=act.goal||'';}
+    title.textContent='Edit activity';confirmBtn.textContent='Save changes';deleteBtn.style.display='block';
+  }else{nameInput.value='';goalInput.value='';title.textContent='Add activity';confirmBtn.textContent='Add activity';deleteBtn.style.display='none';}
+  buildColorGrid();document.getElementById('add-modal').classList.add('open');setTimeout(()=>nameInput.focus(),100);
+}
+function closeModal(){document.getElementById('add-modal').classList.remove('open');}
+function confirmModal(){
+  const name=document.getElementById('modal-name').value.trim();if(!name)return;
+  const goal=parseFloat(document.getElementById('modal-goal').value)||0;
+  if(editingId){const act=activities.find(a=>a.id===editingId);if(act){act.name=name;act.color=selectedColor;act.goal=goal;}}
+  else activities.push({id:Date.now()+'',name,color:selectedColor,goal});
+  closeModal();save();renderTimers();populateActivitySelect();
+}
+function deleteCurrentActivity(){
+  if(!editingId)return;
+  if(!confirm('Delete this activity? Timer data will be lost.'))return;
+  activities=activities.filter(a=>a.id!==editingId);
+  if(intervals[editingId]){clearInterval(intervals[editingId]);delete intervals[editingId];}
+  delete timerData[editingId];closeModal();save();renderTimers();populateActivitySelect();
+}
+
+// ====== KEYBOARD ======
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal();closeLogModal();}});
+document.getElementById('add-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeModal();});
+document.getElementById('log-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeLogModal();});
+
+// ====== INIT ======
+load();updateDateLabels();renderTimers();renderRecentManual();updateHomeStats();
+</script>
+</body>
+</html>
